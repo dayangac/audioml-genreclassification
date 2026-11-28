@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, recall_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -56,6 +57,14 @@ def fit_select(Xtr, ytr, Xva, yva):
     return best
 
 
+def dummy_row(ytr, yva, yte):
+    """always guess the most common training genre, ignoring the audio"""
+    # features are never read, so a column of zeros stands in
+    model = DummyClassifier(strategy="most_frequent").fit(np.zeros((len(ytr), 1)), ytr)
+    va, te = (accuracy_score(y, model.predict(np.zeros((len(y), 1)))) for y in (yva, yte))
+    return f"| dummy (most frequent) | 0 | - | - | {va:.3f} | {te:.3f} |"
+
+
 def run_feature_sets(names, Xtr, ytr, Xva, yva, Xte, yte):
     """train and score one SVM per feature set"""
     rows, preds = [], {}
@@ -102,8 +111,12 @@ def main():
     Xva, yva, _, _ = load("valid")
     Xte, yte, _, _ = load("test")
 
+    # floor any real model has to beat
+    dummy = dummy_row(ytr, yva, yte)
+    print(dummy)
     # single Support Vector Machine per feature set
     rows, preds = run_feature_sets(names, Xtr, ytr, Xva, yva, Xte, yte)
+    rows = [dummy] + rows
     report = confusion_report(yte, preds["all"], genres)
     print(report[-1])
     # join the three parts of the report
